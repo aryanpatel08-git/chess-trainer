@@ -62,6 +62,7 @@ byId('app').innerHTML = `
           <span>${positions.length} positions where a natural Black reply goes wrong. Find the move that punishes it.</span>
         </a>
       </nav>
+      <p class="credit"><a href="https://github.com/aryanpatel08-git/chess-trainer">Source code on GitHub</a>. The engine is <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a>, free software under GPL-3.0.</p>
     </div>
     <div class="menu-board"><div id="menu-board"></div></div>
   </main>

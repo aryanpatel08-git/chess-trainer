@@ -2,6 +2,8 @@
 
 Learn the London System with Stockfish as your teacher.
 
+**[Play it in your browser](https://aryanpatel08-git.github.io/chess-trainer/)**
+
 **Learn and practice**
 
 - Play d4, Bf4, e3 and Nf3, with the reason for each move.

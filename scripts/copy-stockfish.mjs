@@ -42,8 +42,8 @@ fs.copyFileSync(jsSrc, path.join(outDir, jsFile));
 fs.copyFileSync(wasmSrc, path.join(outDir, wasmFile));
 
 const manifest = {
-  worker: `/stockfish/${jsFile}`,
-  wasm: `/stockfish/${wasmFile}`
+  worker: jsFile,
+  wasm: wasmFile
 };
 fs.writeFileSync(path.join(outDir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
 

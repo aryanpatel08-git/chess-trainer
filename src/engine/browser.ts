@@ -2,12 +2,13 @@ import { UciEngine } from './uci.ts';
 
 /** Starts the real Stockfish build in a Web Worker. Rejects if it can't load. */
 export async function startBrowserEngine(onCrash: (message: string) => void): Promise<UciEngine> {
-  const res = await fetch('/stockfish/manifest.json');
+  const folder = `${import.meta.env.BASE_URL}stockfish/`;
+  const res = await fetch(`${folder}manifest.json`);
   if (!res.ok || !res.headers.get('content-type')?.includes('json')) {
     throw new Error('Engine files not found. Run "npm run copy-stockfish", then reload.');
   }
-  const { worker: path } = (await res.json()) as { worker: string };
-  const worker = new Worker(path);
+  const { worker: file } = (await res.json()) as { worker: string };
+  const worker = new Worker(folder + file);
   const engine = new UciEngine({
     send: (command) => worker.postMessage(command),
     onLine: (callback) => {
