@@ -1,0 +1,26 @@
+{
+  "name": "chess-trainer",
+  "version": "1.0.0",
+  "description": "Learn the London System with Stockfish grading and explaining every move",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "postinstall": "node scripts/copy-stockfish.mjs",
+    "copy-stockfish": "node scripts/copy-stockfish.mjs",
+    "dev": "vite",
+    "test": "node --test tests/*.test.ts",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "analyze": "node scripts/analyze.ts"
+  },
+  "dependencies": {
+    "chess.js": "^1.0.0",
+    "chessground": "^9.1.1",
+    "stockfish": "^19.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.0"
+  }
+}

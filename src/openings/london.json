@@ -1,0 +1,14 @@
+{
+  "name": "The London System",
+  "steps": [
+    { "san": "d4", "why": "Takes space in the centre and opens the way for your dark-squared bishop.", "hint": "Start with the queen's pawn, two squares forward." },
+    { "san": "Bf4", "why": "This is the London move. The bishop comes out now, before e3 would shut it in.", "hint": "Bring the c1 bishop out before your pawns block it." },
+    { "san": "e3", "why": "Backs up d4 and opens a path for your other bishop.", "hint": "Support d4 with the king's pawn, one square forward." },
+    { "san": "Nf3", "why": "Develops a knight, guards d4 and gets you closer to castling. That's the London base.", "hint": "Develop the kingside knight toward the centre." }
+  ],
+  "setups": [
+    { "id": "classical", "name": "Classical: ...d5, ...Nf6, ...e6", "replies": ["d5", "Nf6", "e6"] },
+    { "id": "early-c5", "name": "Early challenge: ...d5, ...c5, ...Nc6", "replies": ["d5", "c5", "Nc6"] },
+    { "id": "kings-indian", "name": "King's Indian: ...Nf6, ...g6, ...Bg7", "replies": ["Nf6", "g6", "Bg7"] }
+  ]
+}
