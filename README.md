@@ -19,6 +19,8 @@ It works as an app on its own, and as a skill for Claude.
 You need [Node.js](https://nodejs.org) 22.18 or newer.
 
 ```
+git clone https://github.com/aryanpatel08-git/chess-trainer.git
+cd chess-trainer
 npm install
 npm run dev
 ```
@@ -51,3 +53,7 @@ node scripts/build-positions.ts report.json
 ## Built with
 
 [Stockfish.js](https://github.com/nmrugg/stockfish.js), [chess.js](https://github.com/jhlywa/chess.js) and [chessground](https://github.com/lichess-org/chessground).
+
+## License
+
+[GPL-3.0](LICENSE), the same license Stockfish and chessground use.
