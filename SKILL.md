@@ -24,7 +24,7 @@ Run `npm run dev` in the background and give the user the address it prints (nor
 The start menu has two modes:
 
 - **Learn and practice** (`#learn`): the four London moves (d4, Bf4, e3, Nf3), then free play for both sides. Every move gets an accuracy score, a better move when there is one, and an explanation.
-- **Win material** (`#positions`): 147 positions where Black has just made a natural mistake. The user finds the move that wins material or mates.
+- **Win material** (`#positions`): 147 positions where Black has just made a natural mistake. The user finds the winning move and plays on, with Black answering, until the material is won or it is mate.
 
 ## Coach in chat
 
@@ -48,7 +48,7 @@ Then explain it to the user:
 ## Change what it teaches
 
 - `src/openings/london.json`: the four steps and Black's setups.
-- `src/openings/positions.json`: the practice positions. Never write these by hand. Check candidates with `scripts/vet-positions.ts` and rebuild with `scripts/build-positions.ts` (see README.md).
+- `src/openings/positions.json`: the practice positions. Never write these by hand. Check candidates with `scripts/vet-positions.ts` and rebuild with `scripts/build-positions.ts`, then `scripts/cut-lines.ts` (see README.md).
 - `src/coach/notes.ts`: the London ideas in words. Each note must be true in every position its condition allows.
 
 Run `npm test` after any change.

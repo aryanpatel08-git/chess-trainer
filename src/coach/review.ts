@@ -16,6 +16,8 @@ export interface Review {
   accuracy: number;
   score: Score;
   explanation: string;
+  /** Stockfish's line starting with the move played. */
+  pv: string[];
   /** Null when the move played was Stockfish's first choice. */
   better: { san: string; uci: string; score: Score; why: string; line: string } | null;
 }
@@ -46,6 +48,7 @@ export async function reviewMove(analyse: Analyse, fen: string, uci: string, dep
     accuracy: isBest ? 100 : accuracyFromLoss(loss),
     score: played.score,
     explanation: loss < 5 ? explainGood(fen, played) : explainBad(fen, played, best),
+    pv: played.pv,
     better: isBest
       ? null
       : {

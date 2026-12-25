@@ -5,7 +5,8 @@ import { Chess } from 'chess.js';
 import { startNodeEngine } from '../scripts/engine.ts';
 import { parseInfo } from '../src/engine/uci.ts';
 import { accuracyFromLoss, labelFor, winPercent } from '../src/coach/judge.ts';
-import { materialSwing } from '../src/coach/explain.ts';
+import { materialBalance, materialSwing, targetsOf } from '../src/coach/explain.ts';
+import { cutAtWin } from '../src/coach/win.ts';
 import { reviewMove, toIdeas } from '../src/coach/review.ts';
 
 let started: Awaited<ReturnType<typeof startNodeEngine>>;
@@ -108,8 +109,15 @@ test('every practice position is legal, distinct and winnable on paper', () => {
     const key = chess.fen().split(' ').slice(0, 4).join(' ');
     assert.ok(!seen.has(key), `duplicate: ${p.name}`);
     seen.add(key);
-    for (const san of p.line.split(' ')) chess.move(san);
-    assert.ok(p.mate || p.gain >= 1, p.name);
+    const line = p.line.split(' ');
+    for (const san of line) chess.move(san);
+    assert.equal(line.length % 2, 1, `${p.name} must end on a White move`);
+    if (p.mate) {
+      assert.ok(chess.isCheckmate(), p.name);
+    } else {
+      assert.ok(line.length <= 9, `${p.name} takes too long`);
+      assert.ok(p.gain >= 1 && materialBalance(chess.fen(), 'w') >= p.gain, p.name);
+    }
   }
 });
 
@@ -119,4 +127,25 @@ test('a safe double attack is called a fork', async () => {
   const [idea] = toIdeas(chess.fen(), await started.engine.analyse(chess.fen(), { depth: 14, multiPv: 1 }));
   assert.equal(idea.san, 'Nc7+');
   assert.match(idea.why, /forks the king and the rook on a8/);
+});
+
+test('a line stops once the material is won, not when it is first grabbed', () => {
+  const chess = new Chess();
+  for (const san of 'd4 d5 Bf4 c5 e3 Nc6 Nc3 Nf6 Nb5 e6'.split(' ')) chess.move(san);
+  const line = 'Nc7+ Kd7 Nxa8 c4 Nf3 Bd6 Bxd6 Kxd6'.split(' ');
+  assert.deepEqual(cutAtWin(chess.fen(), line, 3), { line: ['Nc7+', 'Kd7', 'Nxa8'], gain: 5 });
+  // An even trade never counts
+  assert.equal(cutAtWin(new Chess().fen(), ['e4', 'd5', 'exd5', 'Qxd5', 'Nc3', 'Qa5'], 1), null);
+});
+
+test('arrows point at the pieces the explanation names', () => {
+  const chess = new Chess();
+  for (const san of 'd4 d5 Bf4 c5 e3 Nc6 Nc3 Nf6 Nb5 cxd4'.split(' ')) chess.move(san);
+  assert.deepEqual(targetsOf(chess.move('Nc7+')), ['e8', 'a8']);
+});
+
+test('grabbing the rook too early is explained by what Black gets, not by knight habits', async () => {
+  const r = await review('d4 d5 Bf4 c5 e3 Nc6 Nc3 Nf6 Nb5 cxd4 Nc7+ Kd7 Nxa8');
+  assert.match(r.explanation, /^Taking the rook is too soon, because Black wins material back/);
+  assert.match(r.explanation, /e5/);
 });

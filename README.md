@@ -10,9 +10,11 @@ Learn the London System with Stockfish as your teacher.
 - Then move for both White and Black. After every move you get an accuracy score, a better move if there was one, and an explanation.
 - Ask for the best moves for either side, take moves back and try other ideas.
 
+Arrows on the board show the better move (green) and what it attacks (red).
+
 **Win material**
 
-- 147 positions where a natural Black reply goes wrong. Find the move that punishes it, then play out the winning line or explore from there.
+- 147 positions where a natural Black reply goes wrong. Find the move that punishes it, and keep playing against Stockfish's best defence until the material is won. Then watch the line again or explore from there.
 
 It works as an app on its own, and as a skill for Claude.
 
@@ -48,9 +50,10 @@ To add more, write one per line as `Name | moves ending with Black's mistake`, t
 ```
 node scripts/vet-positions.ts candidates.txt > report.json
 node scripts/build-positions.ts report.json
+node scripts/cut-lines.ts
 ```
 
-`build-positions.ts` replaces the whole list, so pass it every report you want to keep.
+`build-positions.ts` replaces the whole list, so pass it every report you want to keep. `cut-lines.ts` then ends each line where the material is safely won.
 
 ## Built with
 

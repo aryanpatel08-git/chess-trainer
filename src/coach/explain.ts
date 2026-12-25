@@ -66,6 +66,52 @@ export function describeMaterial(points: number): string {
   return `material worth about ${points} pawns`;
 }
 
+interface Target {
+  square: Square;
+  type: PieceSymbol;
+}
+
+/** Enemy pieces the moved piece now hits that matter: the king, loose ones, or more valuable ones. */
+function hits(move: Move): Target[] {
+  const after = new Chess(move.after);
+  const enemy = other(move.color);
+  const out: Target[] = [];
+  for (const row of after.board()) {
+    for (const piece of row) {
+      if (!piece || piece.color !== enemy) continue;
+      const { square, type } = piece;
+      if (!after.attackers(square, move.color).includes(move.to)) continue;
+      if (type === 'k') out.unshift({ square, type });
+      else if (VALUES[type] > VALUES[move.piece] || after.attackers(square, enemy).length === 0) out.push({ square, type });
+    }
+  }
+  return out;
+}
+
+/** Two targets at once, from a square where the piece can safely stay. */
+function forked(move: Move): Target[] | null {
+  const after = new Chess(move.after);
+  const takers = after.attackers(move.to, other(move.color)).map((square) => after.get(square)!.type);
+  const guarded = after.attackers(move.to, move.color).length > 0;
+  // Nobody can take it, or only a more valuable piece could and we'd take back
+  const safe = takers.every((type) => guarded && type !== 'k' && VALUES[type] > VALUES[move.piece]) || (guarded && takers.every((type) => type === 'k'));
+  const real = hits(move).filter((target) => target.type !== 'p');
+  return safe && real.length >= 2 ? real.slice(0, 2) : null;
+}
+
+/** The squares the explanation of this move names as attacked, for drawing arrows. */
+export function targetsOf(move: Move): Square[] {
+  if (new Chess(move.after).isCheckmate()) return hits(move).slice(0, 1).map((target) => target.square);
+  const named = (forked(move) ?? hits(move).filter((target) => target.type !== 'k').slice(0, 2)).map((target) => target.square);
+  if (move.piece !== 'p') return named;
+  // Pawns that challenge a defended pawn, like ...c5 against d4
+  const after = new Chess(move.after);
+  const challenged = after
+    .findPiece({ type: 'p', color: other(move.color) })
+    .filter((square) => after.attackers(square, move.color).includes(move.to));
+  return [...new Set([...named, ...challenged])];
+}
+
 /** Things the move visibly does on the board. */
 export function purposes(fen: string, move: Move): string[] {
   const before = new Chess(fen);
@@ -83,22 +129,14 @@ export function purposes(fen: string, move: Move): string[] {
     out.push(`moves the ${NAMES[move.piece]} out of attack`);
   }
 
-  const targets: string[] = [];
-  // Safe to stay there: nobody can take it, or only a more valuable piece could and we'd take back
-  const takers = after.attackers(to, enemy).map((square) => after.get(square)!.type);
-  const guarded = after.attackers(to, move.color).length > 0;
-  const safe = takers.every((type) => guarded && type !== 'k' && VALUES[type] > VALUES[move.piece]) || (guarded && takers.every((type) => type === 'k'));
   for (const row of after.board()) {
     for (const piece of row) {
-      if (piece?.type === 'k' && piece.color === enemy && after.attackers(piece.square, move.color).includes(to)) targets.unshift('king');
       if (!piece || piece.type === 'k') continue;
       const square = piece.square as Square;
       if (!after.attackers(square, move.color).includes(to)) continue;
       if (piece.color === enemy) {
         const loose = after.attackers(square, enemy).length === 0;
-        if (VALUES[piece.type] > VALUES[move.piece] || loose) {
-          targets.push(`${NAMES[piece.type]} on ${square}`);
-        } else if (move.piece === 'p' && piece.type === 'p') {
+        if (!loose && VALUES[piece.type] <= VALUES[move.piece] && move.piece === 'p' && piece.type === 'p') {
           out.push(`challenges the pawn on ${square}`);
         }
       } else {
@@ -111,13 +149,14 @@ export function purposes(fen: string, move: Move): string[] {
     }
   }
 
-  const real = targets.filter((target) => !target.startsWith('pawn'));
-  if (safe && real.length >= 2) {
+  const name = ({ type, square }: Target) => (type === 'k' ? 'king' : `${NAMES[type]} on ${square}`);
+  const fork = forked(move);
+  if (fork) {
     const check = out.indexOf('gives check');
     if (check >= 0) out.splice(check, 1);
-    out.unshift(`forks the ${real[0]} and the ${real[1]}`);
+    out.unshift(`forks the ${name(fork[0])} and the ${name(fork[1])}`);
   } else {
-    const hit = targets.filter((target) => target !== 'king').slice(0, 2);
+    const hit = hits(move).filter((target) => target.type !== 'k').slice(0, 2).map(name);
     if (hit.length) out.push(`attacks the ${hit.join(' and the ')}`);
   }
 
@@ -186,6 +225,7 @@ function habit(fen: string, move: Move): string | null {
   const canCastle = move.color === 'w' ? /[KQ]/.test(castling) : /[kq]/.test(castling);
 
   if (move.piece === 'k' && canCastle && !/^O-O/.test(move.san)) return `It moves the king, so ${side} can no longer castle.`;
+  if (move.captured) return `Taking the ${NAMES[move.captured]} right away is tempting, but it gives ${sideName(other(move.color))} time for something stronger.`;
   if (move.piece === 'p' && move.from[0] === 'f') return `Moving the f-pawn opens lines toward ${side}'s own king.`;
   if (move.piece === 'q' && undeveloped >= 2) return `It moves the queen while ${undeveloped} of ${side}'s knights and bishops are still at home.`;
   if (move.piece === 'n' && 'ah'.includes(move.to[0])) return 'A knight on the edge of the board controls fewer squares.';
@@ -216,6 +256,9 @@ export function explainBad(fen: string, played: EngineLine, best: EngineLine): s
   const line = reply ? numberedLine(move.after, moves.slice(1, 5)) : '';
   if (reply && lost <= -1 && possible - lost >= 1) {
     return `This loses ${describeMaterial(-lost)}. The line to watch is ${line}.`;
+  }
+  if (move.captured && reply && VALUES[move.captured] - lost >= 1) {
+    return `Taking the ${NAMES[move.captured]} is too soon, because ${opponent} wins material back. The line to watch is ${line}.`;
   }
   if (possible >= 1 && possible - lost >= 1) {
     return `This misses a chance to win ${describeMaterial(possible)}.`;

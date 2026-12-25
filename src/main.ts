@@ -6,6 +6,7 @@ import './styles.css';
 import { Chess } from 'chess.js';
 import type { Move } from 'chess.js';
 import { Chessground } from 'chessground';
+import type { DrawShape } from 'chessground/draw';
 import type { Key } from 'chessground/types';
 
 import london from './openings/london.json';
@@ -15,6 +16,7 @@ import { playUci } from './coach/explain.ts';
 import { formatScore, winPercent } from './coach/judge.ts';
 import { DEPTH, IDEAS, reviewMove, toIdeas } from './coach/review.ts';
 import type { Review } from './coach/review.ts';
+import { uciShapes } from './arrows.ts';
 import { button, el } from './dom.ts';
 import { PositionTrainer } from './positions.ts';
 import positions from './openings/positions.json';
@@ -39,6 +41,8 @@ let learning = true;
 let session = 0;
 let notice = '';
 let ideasShown = false;
+/** Which suggested move has its arrows on the board. */
+let ideaOnBoard = 0;
 let orientation: 'white' | 'black' = 'white';
 let engine: UciEngine | null = null;
 let engineError = '';
@@ -59,7 +63,7 @@ byId('app').innerHTML = `
         </a>
         <a href="#positions" class="choice">
           <strong>Win material</strong>
-          <span>${positions.length} positions where a natural Black reply goes wrong. Find the move that punishes it.</span>
+          <span>${positions.length} positions where a natural Black reply goes wrong. Punish it, and keep going until the material is yours.</span>
         </a>
       </nav>
       <p class="credit"><a href="https://github.com/aryanpatel08-git/chess-trainer">Source code on GitHub</a>. The engine is <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a>, free software under GPL-3.0.</p>
@@ -80,6 +84,7 @@ byId('app').innerHTML = `
         <button id="base" class="learn-only">Back to move 4</button>
         <button id="restart" class="learn-only">Start over</button>
       </div>
+      <p id="arrow-key" class="muted" hidden><span class="key-move">Green</span>: the move to play.<span id="attack-key"> <span class="key-attack">Red</span>: what it attacks.</span></p>
       <p id="engine-name" class="muted"></p>
     </section>
     <section class="panel">
@@ -273,6 +278,14 @@ function showScreen(): void {
 // ---------- Drawing ----------
 
 const ground = Chessground(byId('board'), {
+  drawable: {
+    brushes: {
+      green: { key: 'g', color: '#1f9d4d', opacity: 0.9, lineWidth: 11 },
+      red: { key: 'r', color: '#e03e3e', opacity: 0.85, lineWidth: 9 },
+      blue: { key: 'b', color: '#003088', opacity: 1, lineWidth: 10 },
+      yellow: { key: 'y', color: '#e68f00', opacity: 1, lineWidth: 10 }
+    }
+  },
   movable: {
     free: false,
     events: {
@@ -383,7 +396,7 @@ function renderIdeas(): void {
   }
   const side = sideName(chess.turn());
   if (!ideasShown) {
-    box.append(button(`Show good moves for ${side}`, () => { ideasShown = true; renderPanel(); }, 'wide'));
+    box.append(button(`Show good moves for ${side}`, () => { ideasShown = true; ideaOnBoard = 0; renderPanel(); }, 'wide'));
     return;
   }
   const lines = knownLines(fen);
@@ -392,11 +405,17 @@ function renderIdeas(): void {
     box.append(el('p', 'muted', 'Stockfish is thinking...'));
     return;
   }
-  for (const idea of toIdeas(fen, lines)) {
+  toIdeas(fen, lines).forEach((idea, i) => {
     const item = button('', () => explore(idea.uci), 'idea');
+    const point = () => {
+      ideaOnBoard = i;
+      renderArrows();
+    };
+    item.addEventListener('mouseenter', point);
+    item.addEventListener('focus', point);
     item.append(el('strong', '', `${idea.san}  ${formatScore(idea.score)}`), el('span', '', idea.why));
     box.append(item);
-  }
+  });
 }
 
 function renderMoves(): void {
@@ -426,7 +445,27 @@ function renderEval(): void {
   byId('eval-fill').style.width = `${score ? winPercent(score, 'w') : 50}%`;
 }
 
+/** Suggested moves when they are open, otherwise the better move from the last review. */
+function learnShapes(): DrawShape[] {
+  if (learning) return [];
+  const fen = currentFen();
+  if (ideasShown) {
+    const idea = knownLines(fen)?.[ideaOnBoard];
+    return idea ? uciShapes(fen, idea.uci) : [];
+  }
+  const ply = plies[cursor - 1];
+  return ply?.review?.better ? uciShapes(ply.move.before, ply.review.better.uci) : [];
+}
+
+function renderArrows(): void {
+  const shapes = screen === 'positions' ? trainer.shapes() : learnShapes();
+  ground.setAutoShapes(shapes);
+  byId('arrow-key').hidden = !shapes.some((shape) => shape.dest && shape.brush === 'green');
+  byId('attack-key').hidden = !shapes.some((shape) => shape.brush === 'red');
+}
+
 function renderPanel(): void {
+  renderArrows();
   const errorEl = byId('engine-error');
   errorEl.hidden = !engineError;
   errorEl.textContent = engineError;
