@@ -2,7 +2,7 @@
 
 Learn the London System with Stockfish as your teacher.
 
-**[Play it in your browser](https://aryanpatel08-git.github.io/chess-trainer/)**
+![A solved position in the trainer, with the winning move explained](docs/screenshot.jpg)
 
 **Learn and practice**
 
